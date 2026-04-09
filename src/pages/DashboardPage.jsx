@@ -4,6 +4,7 @@ import CreateTicketModal from "../components/CreateTicketModal";
 import TicketDetailPage from "./TicketDetailPage";
 import BacklogView from "../components/BacklogView";
 import ReportsView from "../components/ReportsView";
+import SettingsPage from "../components/SettingsPage";
 
 const LANE_ORDER = ["todo", "inprogress", "review", "done"];
 const ACTOR = "ME";
@@ -158,6 +159,43 @@ export default function DashboardPage({ project, onBack }) {
 
   function handleDeleteBacklogTicket(ticketId) {
     setBacklog((prev) => prev.filter((t) => t.id !== ticketId));
+  }
+
+  function handleUpdateProject(updated) {
+    // persist updated project to projects list in localStorage
+    try {
+      const projects = JSON.parse(localStorage.getItem("projects") || "[]");
+      const next = projects.map((p) => p.id === updated.id ? updated : p);
+      localStorage.setItem("projects", JSON.stringify(next));
+      localStorage.setItem("active-project", JSON.stringify(updated));
+    } catch {}
+    // force header re-render by updating the project ref via onBack trick — we pass it up
+    onUpdateProject?.(updated);
+  }
+
+  function handleDeleteProject() {
+    // clear all project-scoped data
+    localStorage.removeItem(SPRINTS_KEY);
+    localStorage.removeItem(ACTIVE_SPRINT_KEY);
+    localStorage.removeItem(BACKLOG_KEY);
+    localStorage.removeItem("active-project");
+    try {
+      const projects = JSON.parse(localStorage.getItem("projects") || "[]");
+      localStorage.setItem("projects", JSON.stringify(projects.filter((p) => p.id !== project?.id)));
+    } catch {}
+    onBack();
+  }
+
+  function handleRenameSprint(sprintId, name) {
+    setSprints((prev) => prev.map((s) => s.id === sprintId ? { ...s, name } : s));
+  }
+
+  function handleDeleteSprint(sprintId) {
+    setSprints((prev) => prev.filter((s) => s.id !== sprintId));
+    if (activeSprint === sprintId) {
+      const remaining = sprints.filter((s) => s.id !== sprintId);
+      setActiveSprint(remaining[0]?.id ?? null);
+    }
   }
 
   function handleCreateTicket(ticket) {
@@ -700,7 +738,14 @@ export default function DashboardPage({ project, onBack }) {
           {(activeNav === "reports" || activeNav === "settings") && (
             activeNav === "reports"
               ? <ReportsView sprints={sprints} />
-              : <div className="flex items-center justify-center h-64 text-gray-600 text-sm">Settings — coming soon</div>
+              : <SettingsPage
+                  project={project}
+                  sprints={sprints}
+                  onUpdateProject={handleUpdateProject}
+                  onDeleteProject={handleDeleteProject}
+                  onRenameSprint={handleRenameSprint}
+                  onDeleteSprint={handleDeleteSprint}
+                />
           )}
         </main>
       </div>

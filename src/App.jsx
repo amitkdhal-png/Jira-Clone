@@ -21,7 +21,6 @@ function App() {
     localStorage.setItem('active-project', JSON.stringify(project))
     setPage('dashboard')
   }
-
   function handleBack() {
     localStorage.removeItem('active-project')
     setActiveProject(null)
@@ -43,6 +42,7 @@ function App() {
     <DashboardPage
       project={activeProject}
       onBack={handleBack}
+      onUpdateProject={(updated) => setActiveProject(updated)}
     />
   )
 }
