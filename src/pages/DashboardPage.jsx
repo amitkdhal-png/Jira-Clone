@@ -5,6 +5,8 @@ import TicketDetailPage from "./TicketDetailPage";
 import BacklogView from "../components/BacklogView";
 import ReportsView from "../components/ReportsView";
 import SettingsPage from "../components/SettingsPage";
+import { useToast } from "../hooks/useToast";
+import ToastContainer from "../components/ToastContainer";
 
 const LANE_ORDER = ["todo", "inprogress", "review", "done"];
 const ACTOR = "ME";
@@ -50,11 +52,13 @@ function withTicketTimeline(ticketsByLane) {
   );
 }
 
-export default function DashboardPage({ project, onBack }) {
+export default function DashboardPage({ project, onBack, onUpdateProject }) {
   const pid = project?.id ?? "default";
   const SPRINTS_KEY = `kanban-sprints-${pid}`;
   const ACTIVE_SPRINT_KEY = `kanban-active-sprint-${pid}`;
   const BACKLOG_KEY = `kanban-backlog-${pid}`;
+
+  const { toasts, toast } = useToast();
 
   const [showModal, setShowModal] = useState(false);
   const [activeNav, setActiveNav] = useState("board");
@@ -122,6 +126,7 @@ export default function DashboardPage({ project, onBack }) {
     setNewSprintName("");
     setShowCreateSprint(false);
     setActiveNav("board");
+    toast("Sprint created")
   }
 
   function handleCompleteSprint() {
@@ -136,7 +141,6 @@ export default function DashboardPage({ project, onBack }) {
     }, {});
 
     setBacklog((prev) => [...prev, ...incomplete]);
-    // freeze done tickets in this sprint, clear incomplete
     setSprints((prev) => prev.map((s) =>
       s.id === activeSprint
         ? {
@@ -148,6 +152,7 @@ export default function DashboardPage({ project, onBack }) {
         : s
     ));
     setShowCompleteConfirm(false);
+    toast(`${currentSprint?.name} completed — ${incomplete.length} ticket${incomplete.length !== 1 ? "s" : ""} moved to backlog`, "info");
   }
 
   function handleMoveBacklogToSprint(ticketIds) {
@@ -155,26 +160,26 @@ export default function DashboardPage({ project, onBack }) {
     setBacklog((prev) => prev.filter((t) => !ticketIds.includes(t.id)));
     setTickets((prev) => ({ ...prev, todo: [...toMove, ...prev.todo] }));
     setActiveNav("board");
+    toast(`${ticketIds.length} ticket${ticketIds.length !== 1 ? "s" : ""} moved to ${currentSprint?.name}`, "info");
   }
 
   function handleDeleteBacklogTicket(ticketId) {
     setBacklog((prev) => prev.filter((t) => t.id !== ticketId));
+    toast("Ticket removed from backlog", "error");
   }
 
   function handleUpdateProject(updated) {
-    // persist updated project to projects list in localStorage
     try {
       const projects = JSON.parse(localStorage.getItem("projects") || "[]");
       const next = projects.map((p) => p.id === updated.id ? updated : p);
       localStorage.setItem("projects", JSON.stringify(next));
       localStorage.setItem("active-project", JSON.stringify(updated));
     } catch {}
-    // force header re-render by updating the project ref via onBack trick — we pass it up
     onUpdateProject?.(updated);
+    toast("Project settings saved");
   }
 
   function handleDeleteProject() {
-    // clear all project-scoped data
     localStorage.removeItem(SPRINTS_KEY);
     localStorage.removeItem(ACTIVE_SPRINT_KEY);
     localStorage.removeItem(BACKLOG_KEY);
@@ -188,6 +193,7 @@ export default function DashboardPage({ project, onBack }) {
 
   function handleRenameSprint(sprintId, name) {
     setSprints((prev) => prev.map((s) => s.id === sprintId ? { ...s, name } : s));
+    toast(`Sprint renamed to "${name}"`);
   }
 
   function handleDeleteSprint(sprintId) {
@@ -196,6 +202,7 @@ export default function DashboardPage({ project, onBack }) {
       const remaining = sprints.filter((s) => s.id !== sprintId);
       setActiveSprint(remaining[0]?.id ?? null);
     }
+    toast("Sprint deleted", "error");
   }
 
   function handleCreateTicket(ticket) {
@@ -212,12 +219,12 @@ export default function DashboardPage({ project, onBack }) {
         }),
       ],
     };
-
     setTickets((prev) => ({
       ...prev,
       todo: [newTicket, ...prev.todo],
     }));
     setShowModal(false);
+    toast(`Ticket "${ticket.title}" created`);
   }
 
   function handleMoveTicket(ticketId, fromLane, toLane) {
@@ -290,6 +297,7 @@ export default function DashboardPage({ project, onBack }) {
     setSelectedTicket((prev) =>
       prev && prev.ticket.id === ticketId ? null : prev,
     );
+    toast("Ticket deleted", "error");
   }
 
   function handleUpdateTicket(updatedTicket) {
@@ -348,6 +356,7 @@ export default function DashboardPage({ project, onBack }) {
           }
         : prev,
     );
+    toast("Ticket updated");
   }
 
   function handleAddComment(ticketId, message) {
@@ -823,6 +832,7 @@ export default function DashboardPage({ project, onBack }) {
           </div>
         </div>
       )}
+      <ToastContainer toasts={toasts} />
     </div>
   );
 }
